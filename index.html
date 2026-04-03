@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Nigerian Bonds Price Calculator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Neue Frutiger', 'Frutiger', 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #111827; /* Gray-900 */
+        }
+        .calendar-day {
+            @apply text-sm text-center rounded-full cursor-pointer transition-all duration-150;
+            width: 28px; 
+            height: 28px; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+        .calendar-day:hover:not(.day-disabled):not(.day-selected) {
+            @apply bg-blue-100 text-blue-700 font-bold;
+        }
+        .day-current-month {
+            @apply text-gray-900;
+        }
+        .day-disabled {
+            @apply text-gray-300 cursor-not-allowed;
+        }
+        .day-selected {
+            @apply bg-blue-600 text-white font-bold shadow-sm;
+        }
+        .calendar-grid {
+             grid-template-columns: repeat(7, 1fr);
+        }
+        input[readonly] {
+            @apply bg-gray-100 cursor-default text-gray-600;
+        }
+        #considerationCalculatedInput {
+            @apply bg-blue-900 border-blue-500 text-yellow-300 font-extrabold text-lg;
+        }
+        /* Styles for custom searchable dropdown */
+        .bond-option {
+            @apply px-3 py-2 cursor-pointer hover:bg-gray-100 text-gray-900;
+        }
+        .bond-option.active {
+            @apply bg-blue-600 text-white;
+        }
+        .day-title {
+            @apply text-center text-xs font-bold text-gray-500 pb-2;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen antialiased p-4">
+
+    <!-- Main Container -->
+    <div class="w-full max-w-xl bg-white border border-gray-200 rounded-xl shadow-xl p-6 sm:p-8 space-y-6">
+        <h1 class="text-xl sm:text-2xl font-bold text-gray-900 text-center whitespace-nowrap">Nigerian Bonds Price Calculator</h1>
+        <p class="text-center text-gray-400">
+             
+        </p>
+
+        <!-- Input Form -->
+        <div class="space-y-4">
+            <!-- Select Bond (Custom Searchable Dropdown) -->
+            <div>
+                <label for="bondSearchInput" class="block text-sm font-semibold text-gray-700">Select Bond</label>
+                <div class="relative" id="customBondSelect">
+                    <input type="text" id="bondSearchInput" placeholder="Select or Type Bond" class="text-sm sm:text-base mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+                    <div id="bondOptionsContainer" class="absolute z-20 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg hidden max-h-60 overflow-y-auto">
+                        <!-- Bond options will be dynamically inserted here -->
+                    </div>
+                </div>
+            </div>
+            <!-- Face Value -->
+            <div>
+                <label for="faceValue" class="block text-sm font-semibold text-gray-700">Face Value (₦)</label>
+                <input type="text" id="faceValue" placeholder="e.g. 1b, or 1e9 or 1,000,000,000" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+
+            <!-- Yield to Maturity -->
+            <div>
+                <label for="yieldToMaturity" class="block text-sm font-semibold text-gray-700">Yield to Maturity (%)</label>
+                <input type="number" step="0.01" id="yieldToMaturity" placeholder="e.g. 15.80" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+
+            <!-- Settlement Date -->
+            <div class="relative">
+                <label for="settlementDate" class="block text-sm font-semibold text-gray-700">Settlement Date</label>
+                <div class="relative">
+                    <input type="text" id="settlementDate" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 cursor-pointer shadow-sm" readonly>
+                    <!-- Calendar Toggle Button -->
+                    <button id="calendarToggle" aria-label="Toggle Calendar" class="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none">
+                         <!-- Calendar icon (Inline SVG) -->
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-500 hover:text-blue-600">
+                            <path d="M8 2v4"/>
+                            <path d="M16 2v4"/>
+                            <rect x="3" y="4" width="18" height="18" rx="2"/>
+                            <path d="M3 10h18"/>
+                        </svg>
+                    </button>
+                </div>
+                <!-- Calendar Popover -->
+                <div id="calendar-popover" class="absolute z-50 mt-2 p-4 bg-white border border-gray-200 rounded-lg shadow-xl hidden w-64 md:w-80" style="right: 0;">
+                    <div id="calendar-header" class="flex justify-between items-center mb-3">
+                        <button id="prevMonth" class="p-1 rounded-full hover:bg-gray-100 transition" aria-label="Previous Month">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-600"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        </button>
+                        <span id="currentMonthYear" class="font-bold text-gray-900">Month Year</span>
+                        <button id="nextMonth" class="p-1 rounded-full hover:bg-gray-100 transition" aria-label="Next Month">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gray-600"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        </button>
+                    </div>
+                    <div id="calendar-days" class="calendar-grid grid gap-1">
+                        <!-- Days will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. BOND CLEAN PRICE CALCULATED -->
+            <div>
+                <label for="calculatedBondPriceInput" class="block text-sm font-semibold text-gray-700">Clean Price Computed (₦)</label>
+                <input type="text" id="calculatedBondPriceInput" value="0.00" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+
+            <!-- 3. CONSIDERATION CALCULATED -->
+            <div>
+                <label for="considerationCalculatedInput" class="block text-sm font-semibold text-gray-700">Consideration (Total ₦)</label>
+                <input type="text" id="considerationCalculatedInput" value="0.00" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+
+            <!-- 2. BOND DIRTY PRICE CALCULATED -->
+            <div>
+                <label for="bondDirtyPriceInput" class="block text-sm font-semibold text-gray-700">Dirty Price Computed (₦)</label>
+                <input type="text" id="bondDirtyPriceInput" value="0.00" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm" readonly>
+            </div>
+
+            <!-- Coupon Rate -->
+            <div>
+                <label for="couponRate" class="block text-sm font-semibold text-gray-700">Coupon Rate (%)</label>
+                <input type="number" step="any" id="couponRate" placeholder="To be Determined" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+
+            <!-- Maturity Date -->
+            <div>
+                <label for="maturityDate" class="block text-sm font-semibold text-gray-700">Maturity Date</label>
+                <input type="text" id="maturityDate" placeholder="To be Determined" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm">
+            </div>
+             
+            <!-- Years to Maturity -->
+            <div>
+                <label for="yearsToMaturity" class="block text-sm font-semibold text-gray-700">Time to Maturity</label>
+                <input type="text" id="yearsToMaturity" value="" data-total-years="" class="mt-1 block w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 shadow-sm" readonly>
+            </div>
+
+        </div>
+        
+    </div>
+
+    <script>
+        const bonds = [
+            { name: "15.74% FGN SUKUK BOND DEC 2025", couponRate: 15.74, maturityDate: "28-DEC-2025" },
+            { name: "12.50% FGN BOND JAN 2026", couponRate: 12.50, maturityDate: "22-JAN-2026" },
+            { name: "21.00% FGN BOND MAR 2026", couponRate: 21.00, maturityDate: "20-MAR-2026" },
+            { name: "14.50% FGN BOND JUN 2026", couponRate: 14.50, maturityDate: "13-JUN-2026" },
+            { name: "16.2884% FGN OLD BOND MAR 2027", couponRate: 16.2884, maturityDate: "17-MAR-2027" },
+            { name: "19.9400% FGN NEW BOND MAR 2027", couponRate: 19.94, maturityDate: "20-MAR-2027" },
+            { name: "11.20% FGN SUKUK BOND JUN 2027", couponRate: 11.20, maturityDate: "16-JUN-2027" },
+            { name: "13.98% FGN BOND FEB 2028", couponRate: 13.98, maturityDate: "23-FEB-2028" },
+            { name: "21.00% FGN BOND MAR 2028", couponRate: 21.00, maturityDate: "20-MAR-2028" },
+            { name: "15.00% FGN BOND NOV 2028", couponRate: 15.00, maturityDate: "28-NOV-2028" },
+            { name: "19.30% FGN NEW BOND APR 2029", couponRate: 19.30, maturityDate: "17-APR-2029" },
+            { name: "14.55% FGN OLD BOND APR 2029", couponRate: 14.55, maturityDate: "26-APR-2029" },
+            { name: "12.49% FGN BOND MAY 2029", couponRate: 12.49, maturityDate: "22-MAY-2029" },
+            { name: "8.50% FGN BOND NOV 2029", couponRate: 8.50, maturityDate: "20-NOV-2029" },
+            { name: "10.00% FGN BOND JUL 2030", couponRate: 10.00, maturityDate: "23-JUL-2030" },
+            { name: "17.945% FGN BOND AUG 2030", couponRate: 17.945, maturityDate: "27-AUG-2030" },
+            { name: "18.5000% FGN BOND FEB 2031", couponRate: 18.50, maturityDate: "21-FEB-2031" },
+            { name: "13.00% FGN SUKUK BOND DEC 2031", couponRate: 13.00, maturityDate: "29-DEC-2031" },
+            { name: "12.5000% FGN BOND APR 2032", couponRate: 12.50, maturityDate: "27-APR-2032" },
+            { name: "19.75% FGN SUKUK BOND MAY 2032", couponRate: 19.75, maturityDate: "23-MAY-2032" },
+            { name: "17.95% FGN BOND JUN 2032", couponRate: 17.95, maturityDate: "25-JUN-2032" },
+            { name: "15.64% FGN SUKUK BOND DEC 2032", couponRate: 15.64, maturityDate: "02-DEC-2032" },
+            { name: "19.8900% FGN BOND MAY 2033", couponRate: 19.89, maturityDate: "15-MAY-2033" },
+            { name: "14.7000% FGN BOND JUN 2033", couponRate: 14.70, maturityDate: "20-JUN-2033" },
+            { name: "10.00% FGN BOND AUG 2033", couponRate: 10.00, maturityDate: "16-AUG-2033" },
+            { name: "15.7500% FGN SUKUK BOND OCT 2033", couponRate: 15.75, maturityDate: "13-OCT-2033" },
+            { name: "19.0000% FGN BOND FEB 2034", couponRate: 19.00, maturityDate: "21-FEB-2034" },
+            { name: "12.1493% FGN BOND JUL 2034", couponRate: 12.1493, maturityDate: "18-JUL-2034" },
+            { name: "22.6000% FGN BOND JAN 2035", couponRate: 22.60, maturityDate: "29-JAN-2035" },
+            { name: "12.5000% FGN BOND MAR 2035", couponRate: 12.50, maturityDate: "27-MAR-2035" },
+            { name: "12.4000% FGN BOND MAR 2036", couponRate: 12.40, maturityDate: "18-MAR-2036" },
+            { name: "16.2499% FGN BOND APR 2037", couponRate: 16.2499, maturityDate: "18-APR-2037" },
+            { name: "15.4500% FGN BOND JUN 2038", couponRate: 15.45, maturityDate: "21-JUN-2038" },
+            { name: "13.0000% FGN BOND JAN 2042", couponRate: 13.00, maturityDate: "21-JAN-2042" },
+            { name: "9.8000% FGN BOND JUL 2045", couponRate: 9.80, maturityDate: "24-JUL-2045" },
+            { name: "14.8000% FGN BOND APR 2049", couponRate: 14.80, maturityDate: "26-APR-2049" },
+            { name: "12.9800% FGN BOND MAR 2050", couponRate: 12.98, maturityDate: "27-MAR-2050" },
+            { name: "15.7000% FGN BOND JUN 2053", couponRate: 15.70, maturityDate: "21-JUN-2053" }
+        ];
+
+        // --- Constants & Global State ---
+        const REDEMPTION_VALUE_PER_100 = 100; 
+        const COUPON_FREQUENCY = 2; // Semi-Annual
+        const MS_PER_DAY = 1000 * 60 * 60 * 24;
+        
+        let selectedSettlementDate = new Date(); 
+        selectedSettlementDate.setHours(0, 0, 0, 0); 
+        
+        let currentCalendarMonth = selectedSettlementDate.getMonth();
+        let currentCalendarYear = selectedSettlementDate.getFullYear();
+        
+        let isUpdating = false; // Flag to prevent calculation loops
+        let selectedBondIndex = -1; // New state for custom dropdown
+        let activeOptionIndex = -1; // For keyboard navigation
+
+
+        // --- DOM Elements ---
+        const faceValueInput = document.getElementById('faceValue');
+        const couponRateInput = document.getElementById('couponRate');
+        const maturityDateInput = document.getElementById('maturityDate');
+        const yearsToMaturityInput = document.getElementById('yearsToMaturity');
+        const yieldToMaturityInput = document.getElementById('yieldToMaturity');
+        const settlementDateInput = document.getElementById('settlementDate');
+        
+        // Custom Dropdown Elements
+        const bondSearchInput = document.getElementById('bondSearchInput');
+        const bondOptionsContainer = document.getElementById('bondOptionsContainer');
+
+        const bondCleanPriceInput = document.getElementById('calculatedBondPriceInput'); 
+        const bondDirtyPriceInput = document.getElementById('bondDirtyPriceInput'); 
+        const considerationCalculatedInput = document.getElementById('considerationCalculatedInput');
+        
+        const outputInputs = [bondCleanPriceInput, bondDirtyPriceInput, considerationCalculatedInput];
+
+        // --- Utility Functions (formatting, parsing, etc.) ---
+        function formatTwoDecimals(value) {
+            const num = parseFloat(value);
+            if (isNaN(num)) return '';
+            return num.toFixed(2);
+        }
+        function formatNaira(value) {
+            const number = parseFloat(value);
+            if (isNaN(number)) return '0.00';
+            return new Intl.NumberFormat('en-NG', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2 // Standard currency formatting
+            }).format(number);
+        }
+        function formatDirtyPrice(value) {
+            const number = parseFloat(value);
+            if (isNaN(number)) return '0.00';
+            return new Intl.NumberFormat('en-NG', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 12
+            }).format(number);
+        }
+        function parseNaira(formattedStr) {
+            if (!formattedStr) return 0;
+            const cleanStr = String(formattedStr).replace(/,/g, '');
+            return parseFloat(cleanStr);
+        }
+
+        function parseFinancialInput(valueStr) {
+            if (typeof valueStr !== 'string' || valueStr.trim() === '') {
+                return 0;
+            }
+            let cleanStr = valueStr.toLowerCase().trim().replace(/,/g, '');
+            let multiplier = 1;
+
+            if (cleanStr.endsWith('b')) {
+                multiplier = 1e9;
+                cleanStr = cleanStr.slice(0, -1);
+            } else if (cleanStr.endsWith('m')) {
+                multiplier = 1e6;
+                cleanStr = cleanStr.slice(0, -1);
+            }
+
+            const num = parseFloat(cleanStr);
+            if (isNaN(num)) return 0;
+            return num * multiplier;
+        }
+
+        function parseMaturityDate(dateStr) {
+            let date = new Date(dateStr);
+            if (isNaN(date.getTime())) {
+                const parts = dateStr.match(/(\d{1,2})[-\s]+([A-Z]+)[-\s]+(\d{4}|\d{2})/i);
+                if (parts) {
+                    const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+                    let year = parseInt(parts[3], 10);
+                    if (year < 100) { // Handle 2-digit years
+                        year += 2000;
+                    }
+                    date = new Date(year, monthMap[parts[2].toLowerCase()], parts[1]);
+                }
+            }
+            date.setHours(0, 0, 0, 0);
+            return date;
+        }
+
+        /**
+         * Finds LCC (Last Coupon Date) and NCC (Next Coupon Date) using standard rolling logic.
+         */
+        function findCouponDates(settlement, maturity, frequency) {
+            const monthsInterval = 12 / frequency;
+            const maturityDay = maturity.getDate();
+            
+            let lcc = new Date(maturity);
+            lcc.setHours(0, 0, 0, 0);
+
+            while (lcc.getTime() > settlement.getTime()) {
+                let tempMonth = lcc.getMonth() - monthsInterval;
+                lcc.setMonth(tempMonth);
+                if (lcc.getDate() !== maturityDay) {
+                    lcc = new Date(lcc.getFullYear(), lcc.getMonth() + 1, 0); 
+                }
+            }
+            
+            let ncc = new Date(lcc);
+            ncc.setMonth(lcc.getMonth() + monthsInterval);
+
+            if (ncc.getDate() !== maturityDay) {
+                 ncc = new Date(ncc.getFullYear(), ncc.getMonth() + 1, 0); 
+            }
+            
+            if (ncc.getTime() > maturity.getTime()) {
+                 ncc = new Date(maturity);
+                 ncc.setHours(0, 0, 0, 0);
+            }
+            
+            return { lcc, ncc };
+        }
+        
+        // --- Pricing Logic Helper (Yield -> Price) ---
+        function getInitialDirtyPrice(settlement, maturity, C, Y, F) {
+            const redemption = REDEMPTION_VALUE_PER_100;
+            const r = Y / F;
+            const Coup = (redemption * C) / F;
+
+            if (settlement.getTime() >= maturity.getTime()) return redemption;
+
+            const { lcc, ncc } = findCouponDates(settlement, maturity, F);
+            const E = (ncc.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const DSC = (settlement.getTime() - lcc.getTime()) / MS_PER_DAY;
+            
+            let N = 0;
+            if (ncc.getTime() <= maturity.getTime()) {
+                let tempDate = new Date(ncc);
+                while(tempDate.getTime() <= maturity.getTime()) {
+                    N++;
+                    let currentMonth = tempDate.getMonth();
+                    tempDate.setMonth(currentMonth + (12/F));
+                    if (tempDate.getDate() !== maturity.getDate()) {
+                        let tempYear = tempDate.getFullYear();
+                        let expectedMonth = (ncc.getMonth() + N * (12/F)) % 12;
+                        tempDate = new Date(tempYear, tempDate.getMonth(), maturity.getDate());
+                         if (tempDate.getMonth() !== expectedMonth) {
+                             tempDate = new Date(tempYear, expectedMonth + 1, 0);
+                         }
+                    }
+                }
+            }
+            
+            const frac_exp = (E > 0) ? (E-DSC) / E : 0;
+            let dirty_price = 0.0;
+
+            for (let k = 1; k <= N; k++) {
+                const exponent = (k - 1) + frac_exp;
+                dirty_price += Coup / Math.pow(1 + r, exponent);
+                if (k === N) {
+                    dirty_price += redemption / Math.pow(1 + r, exponent);
+                }
+            }
+            return dirty_price;
+        }
+
+        // --- Main Forward Calculation (Yield -> Price) ---
+        function calculate_user_bond_price(settlement, maturity, C, Y, F) {
+            const dirty_price = getInitialDirtyPrice(settlement, maturity, C, Y, F);
+
+            if (settlement.getTime() >= maturity.getTime()) {
+                return { cleanPrice: REDEMPTION_VALUE_PER_100, dirtyPrice: REDEMPTION_VALUE_PER_100, accruedInterest: 0 };
+            }
+            
+            const { lcc } = findCouponDates(settlement, maturity, F);
+            const A = (settlement.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const redemption = REDEMPTION_VALUE_PER_100;
+            const Coup = (redemption * C) / F;
+            const { ncc } = findCouponDates(settlement, maturity, F);
+            const E = (ncc.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const AI = (E > 0) ? Coup * (A / E) : 0;
+
+            const clean_price_raw = dirty_price - AI;
+            const clean_price = parseFloat(clean_price_raw.toFixed(2));
+            const recalculated_dirty_price = clean_price + AI;
+
+            return {
+                cleanPrice: Math.max(0, clean_price),
+                dirtyPrice: Math.max(0, recalculated_dirty_price),
+                accruedInterest: Math.max(0, AI)
+            };
+        }
+        
+        // --- Main Reverse Calculation (Price -> Yield) ---
+        function calculateYieldFromPrice(targetCleanPrice, settlement, maturity, C, F) {
+            const { lcc, ncc } = findCouponDates(settlement, maturity, F);
+            const E = (ncc.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const A = (settlement.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const redemption = REDEMPTION_VALUE_PER_100;
+            const Coup = (redemption * C) / F;
+            const AI = (E > 0) ? Coup * (A / E) : 0;
+
+            const targetDirtyPrice = targetCleanPrice + AI;
+
+            let lowYield = 0.0;
+            let highYield = 2.0; // 200% yield
+            let midYield;
+            const tolerance = 1e-9;
+            const maxIterations = 100;
+
+            for (let i = 0; i < maxIterations; i++) {
+                midYield = (lowYield + highYield) / 2;
+                if (midYield < 0) return 0;
+
+                const calculatedDirtyPrice = getInitialDirtyPrice(settlement, maturity, C, midYield, F);
+                const difference = calculatedDirtyPrice - targetDirtyPrice;
+
+                if (Math.abs(difference) < tolerance) {
+                    return midYield;
+                }
+                
+                if (difference > 0) {
+                    lowYield = midYield;
+                } else {
+                    highYield = midYield;
+                }
+            }
+            return midYield;
+        }
+
+        // --- CORE & WRAPPER CALCULATION FUNCTIONS ---
+
+        /**
+         * Core forward calculation logic. Reads inputs, calculates all values, and updates the UI.
+         * This function is called by the event handler wrappers.
+         */
+        function _calculateAndDisplayBondPrice() {
+            const faceValue = parseFinancialInput(faceValueInput.value); 
+            const couponRate = parseFloat(couponRateInput.value) / 100;
+            const yieldToMaturity = parseFloat(yieldToMaturityInput.value) / 100;
+            const maturityDateStr = maturityDateInput.value;
+            const maturity = parseMaturityDate(maturityDateStr);
+
+            if (isNaN(faceValue) || isNaN(couponRate) || isNaN(yieldToMaturity) ||
+                faceValue <= 0 || couponRate < 0 || yieldToMaturity < 0 || isNaN(maturity.getTime())) {
+                setPendingState();
+                return;
+            }
+
+            const { cleanPrice, dirtyPrice } = calculate_user_bond_price(
+                selectedSettlementDate, 
+                maturity, 
+                couponRate, 
+                yieldToMaturity, 
+                COUPON_FREQUENCY
+            );
+
+            const consideration = (dirtyPrice / 100) * faceValue;
+            removePendingState(cleanPrice, dirtyPrice, consideration);
+        }
+
+        /**
+         * Event handler for Yield input. Wraps the core logic with a flag to prevent loops.
+         */
+        function calculateBondPrice() {
+            if (isUpdating) return;
+            isUpdating = true;
+            _calculateAndDisplayBondPrice();
+            isUpdating = false;
+        }
+
+        /**
+         * Event handler for Clean Price input. Handles reverse calculation.
+         */
+        function calculateFromCleanPrice() {
+            if (isUpdating) return;
+            isUpdating = true;
+            
+            const cleanPrice = parseNaira(bondCleanPriceInput.value);
+            const couponRate = parseFloat(couponRateInput.value) / 100;
+            const maturityDateStr = maturityDateInput.value;
+            const maturity = parseMaturityDate(maturityDateStr);
+            
+            if (isNaN(cleanPrice) || isNaN(couponRate) || isNaN(maturity.getTime()) || cleanPrice <= 0) {
+                 if (bondCleanPriceInput.value.trim() === '' || parseNaira(bondCleanPriceInput.value) === 0) {
+                    setPendingState();
+                }
+                isUpdating = false;
+                return;
+            }
+
+            const calculatedYield = calculateYieldFromPrice(cleanPrice, selectedSettlementDate, maturity, couponRate, COUPON_FREQUENCY);
+            yieldToMaturityInput.value = (calculatedYield * 100).toFixed(4);
+            
+            // After finding the yield, call the core forward calculation to update all fields
+            _calculateAndDisplayBondPrice();
+            
+            isUpdating = false;
+        }
+
+        /**
+         * Event handler for Consideration input. Handles reverse calculation.
+         */
+        function calculateFromConsideration() {
+            if (isUpdating) return;
+            isUpdating = true;
+
+            const consideration = parseNaira(considerationCalculatedInput.value);
+            const faceValue = parseFinancialInput(faceValueInput.value);
+            const couponRate = parseFloat(couponRateInput.value) / 100;
+            const maturityDateStr = maturityDateInput.value;
+            const maturity = parseMaturityDate(maturityDateStr);
+
+            if (isNaN(consideration) || isNaN(faceValue) || isNaN(couponRate) || isNaN(maturity.getTime()) || consideration <= 0 || faceValue <= 0) {
+                if (considerationCalculatedInput.value.trim() === '' || parseNaira(considerationCalculatedInput.value) === 0) {
+                    setPendingState();
+                }
+                isUpdating = false;
+                return;
+            }
+
+            // Calculate target dirty price per 100 FV
+            const targetDirtyPrice = (consideration / faceValue) * 100;
+
+            // We need Accrued Interest to find the clean price from the dirty price.
+            const { lcc, ncc } = findCouponDates(selectedSettlementDate, maturity, COUPON_FREQUENCY);
+            const A = (selectedSettlementDate.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const redemption = REDEMPTION_VALUE_PER_100;
+            const Coup = (redemption * couponRate) / COUPON_FREQUENCY;
+            const E = (ncc.getTime() - lcc.getTime()) / MS_PER_DAY;
+            const AI = (E > 0) ? Coup * (A / E) : 0;
+
+            const targetCleanPrice = targetDirtyPrice - AI;
+            
+            const calculatedYield = calculateYieldFromPrice(targetCleanPrice, selectedSettlementDate, maturity, couponRate, COUPON_FREQUENCY);
+            yieldToMaturityInput.value = (calculatedYield * 100).toFixed(4);
+            
+            // After finding the yield, call the core forward calculation to update all fields
+            _calculateAndDisplayBondPrice();
+
+            isUpdating = false;
+        }
+        
+        // --- Other Utility Functions (kept for full functionality) ---
+        function setPendingState() {
+            const PENDING_MESSAGE = 'Will be Computed';
+             if (document.activeElement !== bondCleanPriceInput) {
+                bondCleanPriceInput.value = PENDING_MESSAGE;
+            }
+             if (document.activeElement !== considerationCalculatedInput) {
+                considerationCalculatedInput.value = PENDING_MESSAGE;
+            }
+            bondDirtyPriceInput.value = PENDING_MESSAGE;
+            
+
+            [bondDirtyPriceInput].forEach(input => {
+                input.classList.add('text-gray-400', 'font-normal'); 
+                input.classList.remove('text-gray-900');
+            });
+        }
+        function removePendingState(cleanPrice, dirtyPrice, consideration) {
+             // Only update the clean price input if the user is not currently editing it.
+            if (document.activeElement !== bondCleanPriceInput) {
+                bondCleanPriceInput.value = formatNaira(cleanPrice);
+            }
+            if (document.activeElement !== considerationCalculatedInput) {
+                considerationCalculatedInput.value = formatNaira(consideration);
+            }
+            bondDirtyPriceInput.value = formatDirtyPrice(dirtyPrice);
+
+            outputInputs.forEach(input => {
+                input.classList.remove('text-gray-400', 'italic', 'font-normal');
+                input.classList.add('text-gray-900');
+            });
+        }
+        function setYearsToMaturityPendingState(message) {
+            yearsToMaturityInput.value = message;
+            yearsToMaturityInput.dataset.totalYears = '0';
+            yearsToMaturityInput.classList.add('text-gray-400', 'font-normal');
+            yearsToMaturityInput.classList.remove('text-gray-700');
+        }
+        function removeYearsToMaturityPendingState() {
+            yearsToMaturityInput.classList.remove('text-gray-400', 'font-normal');
+            yearsToMaturityInput.classList.add('text-gray-700');
+        }
+        function calculateYearsToMaturityAndDisplay(settlementDate, maturityDateStr) {
+            if (!maturityDateStr) {
+                setYearsToMaturityPendingState('Awaiting Maturity Date'); 
+                return;
+            }
+
+            const maturity = parseMaturityDate(maturityDateStr);
+            if (isNaN(maturity.getTime())) {
+                setYearsToMaturityPendingState('Invalid Maturity Date');
+                return;
+            }
+            
+            maturity.setHours(0, 0, 0, 0);
+            settlementDate.setHours(0, 0, 0, 0);
+
+            const timeDifference = maturity.getTime() - settlementDate.getTime();
+            const daysDifference = timeDifference / MS_PER_DAY;
+
+            if (daysDifference <= 0) {
+                 setYearsToMaturityPendingState('Bond has matured');
+                 return;
+            }
+            
+            removeYearsToMaturityPendingState();
+            
+            const totalYears = daysDifference / 365.25;
+            const years = Math.floor(totalYears);
+            const remainingDays = daysDifference % 365.25;
+            const months = Math.floor(remainingDays / (365.25 / 12));
+            
+            yearsToMaturityInput.value = `${years} years and ${months} months`;
+            yearsToMaturityInput.dataset.totalYears = totalYears.toFixed(8);
+        }
+
+        // --- Custom Searchable Dropdown Logic ---
+        function filterBonds(searchTerm) {
+            bondOptionsContainer.classList.remove('hidden');
+            const filteredBonds = bonds.filter(bond => 
+                bond.name.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+            renderBondOptions(filteredBonds);
+        }
+        function renderBondOptions(bondsToRender) {
+            bondOptionsContainer.innerHTML = '';
+            if (bondsToRender.length === 0) {
+                bondOptionsContainer.innerHTML = `<div class="bond-option text-gray-400">No bonds found</div>`;
+                return;
+            }
+            bondsToRender.forEach(bond => {
+                const originalIndex = bonds.indexOf(bond);
+                const option = document.createElement('div');
+                option.textContent = bond.name;
+                option.classList.add('bond-option');
+                option.dataset.index = originalIndex;
+                option.addEventListener('click', () => selectBond(originalIndex));
+                bondOptionsContainer.appendChild(option);
+            });
+            activeOptionIndex = -1; // Reset keyboard nav index
+        }
+        function selectBond(index) {
+            selectedBondIndex = index;
+            bondOptionsContainer.classList.add('hidden');
+            if (index > -1) {
+                bondSearchInput.value = bonds[index].name;
+            } else {
+                 bondSearchInput.value = '';
+            }
+            updateBondDetails();
+        }
+        function updateActiveOption(direction) {
+            const options = bondOptionsContainer.querySelectorAll('.bond-option');
+            if (options.length === 0) return;
+
+            // Remove previous active state
+            if (activeOptionIndex > -1 && options[activeOptionIndex]) {
+                options[activeOptionIndex].classList.remove('active');
+            }
+
+            activeOptionIndex += direction;
+
+            // Loop around
+            if (activeOptionIndex >= options.length) {
+                activeOptionIndex = 0;
+            } else if (activeOptionIndex < 0) {
+                activeOptionIndex = options.length - 1;
+            }
+
+            // Add new active state
+            const newActiveOption = options[activeOptionIndex];
+            if (newActiveOption) {
+                 newActiveOption.classList.add('active');
+                 newActiveOption.scrollIntoView({ block: 'nearest' });
+            }
+        }
+        
+        function updateBondDetails() {
+            if (selectedBondIndex === -1) {
+                couponRateInput.value = '';
+                maturityDateInput.value = ''; 
+                couponRateInput.placeholder = 'To be Determined';
+                maturityDateInput.placeholder = 'To be Determined';
+                setYearsToMaturityPendingState('Awaiting Maturity Date');
+            } else {
+                const bond = bonds[selectedBondIndex];
+                couponRateInput.value = formatTwoDecimals(bond.couponRate);
+                maturityDateInput.value = bond.maturityDate;
+                calculateYearsToMaturityAndDisplay(selectedSettlementDate, bond.maturityDate);
+                
+                couponRateInput.readOnly = true;
+                maturityDateInput.readOnly = true;
+            }
+            calculateBondPrice();
+        }
+
+        // --- Calendar Logic ---
+        const calendarToggle = document.getElementById('calendarToggle');
+        const calendarPopover = document.getElementById('calendar-popover');
+        const currentMonthYearSpan = document.getElementById('currentMonthYear');
+        const prevMonthButton = document.getElementById('prevMonth');
+        const nextMonthButton = document.getElementById('nextMonth');
+        const calendarDaysContainer = document.getElementById('calendar-days');
+
+        function toggleCalendar(event) {
+            event.stopPropagation();
+            const isHidden = calendarPopover.classList.contains('hidden');
+            if (isHidden) {
+                currentCalendarMonth = selectedSettlementDate.getMonth();
+                currentCalendarYear = selectedSettlementDate.getFullYear();
+                renderCalendar(currentCalendarYear, currentCalendarMonth);
+                calendarPopover.classList.remove('hidden');
+            } else {
+                calendarPopover.classList.add('hidden');
+            }
+        }
+        function handleOutsideClick(event) {
+            if (!calendarPopover.contains(event.target) && event.target !== settlementDateInput && event.target !== calendarToggle && !calendarToggle.contains(event.target)) {
+                calendarPopover.classList.add('hidden');
+            }
+            // Also hide bond options
+            const customSelect = document.getElementById('customBondSelect');
+            if (!customSelect.contains(event.target)) {
+                bondOptionsContainer.classList.add('hidden');
+            }
+        }
+        function changeMonth(delta) {
+            currentCalendarMonth += delta;
+            if (currentCalendarMonth > 11) {
+                currentCalendarMonth = 0;
+                currentCalendarYear++;
+            } else if (currentCalendarMonth < 0) {
+                currentCalendarMonth = 11;
+                currentCalendarYear--;
+            }
+            renderCalendar(currentCalendarYear, currentCalendarMonth);
+        }
+        function renderCalendar(year, month) {
+            const date = new Date(year, month);
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            currentMonthYearSpan.textContent = `${monthNames[month]} ${year}`;
+            calendarDaysContainer.innerHTML = '';
+
+            const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            dayNames.forEach(day => {
+                const dayTitleEl = document.createElement('span');
+                dayTitleEl.textContent = day;
+                dayTitleEl.classList.add('day-title');
+                calendarDaysContainer.appendChild(dayTitleEl);
+            });
+
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDayOfMonth; i++) {
+                const emptyCell = document.createElement('span');
+                calendarDaysContainer.appendChild(emptyCell);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateToCheck = new Date(year, month, day);
+                dateToCheck.setHours(0, 0, 0, 0);
+
+                const dayElement = document.createElement('span');
+                dayElement.textContent = day;
+                dayElement.classList.add('calendar-day', 'day-current-month');
+                dayElement.setAttribute('data-date', dateToCheck.toISOString());
+
+                const selectedDateNormalized = new Date(selectedSettlementDate);
+                selectedDateNormalized.setHours(0, 0, 0, 0);
+
+                if (dateToCheck.getTime() === selectedDateNormalized.getTime()) {
+                    dayElement.classList.add('day-selected');
+                }
+
+                dayElement.addEventListener('click', () => handleDateSelection(dateToCheck));
+                calendarDaysContainer.appendChild(dayElement);
+            }
+        }
+       function handleDateSelection(newDate, isInitialLoad = false) {
+            selectedSettlementDate = newDate;
+            settlementDateInput.value = newDate.toLocaleString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+
+            if (!isInitialLoad) {
+                currentCalendarMonth = newDate.getMonth();
+                currentCalendarYear = newDate.getFullYear();
+                renderCalendar(currentCalendarYear, currentCalendarMonth);
+                calendarPopover.classList.add('hidden');
+                calculateBondPrice();
+            }
+        }
+
+        // --- Event Listeners ---
+        // Custom bond select listeners
+        bondSearchInput.addEventListener('input', () => filterBonds(bondSearchInput.value));
+        bondSearchInput.addEventListener('focus', () => {
+            // Show the full dropdown by passing an empty string
+            filterBonds('');
+        });
+        
+        bondSearchInput.addEventListener('keydown', (e) => {
+            const optionsVisible = !bondOptionsContainer.classList.contains('hidden');
+
+            switch (e.key) {
+                case 'ArrowDown':
+                    e.preventDefault();
+                    if (!optionsVisible) {
+                        filterBonds('');
+                    }
+                    updateActiveOption(1);
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    if (optionsVisible) {
+                        updateActiveOption(-1);
+                    }
+                    break;
+                case 'Enter':
+                    if (optionsVisible) {
+                        e.preventDefault();
+                        const activeOption = bondOptionsContainer.querySelector('.bond-option.active');
+                        if (activeOption) {
+                            selectBond(parseInt(activeOption.dataset.index));
+                        }
+                        bondOptionsContainer.classList.add('hidden');
+                    }
+                    break;
+                case 'Escape':
+                    if (optionsVisible) {
+                        e.preventDefault();
+                        bondOptionsContainer.classList.add('hidden');
+                    }
+                    break;
+                default:
+                    // Allow other keys (like letters) to pass through
+                    return;
+            }
+        });
+
+
+        calendarToggle.addEventListener('click', toggleCalendar); 
+        settlementDateInput.addEventListener('click', toggleCalendar);
+        prevMonthButton.addEventListener('click', () => changeMonth(-1));
+        nextMonthButton.addEventListener('click', () => changeMonth(1));
+        document.addEventListener('click', handleOutsideClick);
+        
+        faceValueInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                yieldToMaturityInput.focus();
+            }
+        });
+        faceValueInput.addEventListener('input', calculateBondPrice);
+        faceValueInput.addEventListener('blur', (event) => {
+            const rawValue = parseFinancialInput(event.target.value);
+            if (!isNaN(rawValue)) {
+                event.target.value = formatNaira(rawValue);
+            }
+        });
+
+
+        yieldToMaturityInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                calculatedBondPriceInput.focus();
+            }
+        });
+        yieldToMaturityInput.addEventListener('input', calculateBondPrice);
+        yieldToMaturityInput.addEventListener('blur', (event) => {
+            const value = event.target.value;
+            if (value !== '') {
+                event.target.value = formatTwoDecimals(value);
+            }
+        });
+
+        calculatedBondPriceInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                considerationCalculatedInput.focus();
+            }
+        });
+        calculatedBondPriceInput.addEventListener('input', calculateFromCleanPrice);
+        calculatedBondPriceInput.addEventListener('blur', (event) => {
+            const value = parseNaira(event.target.value);
+             if (!isNaN(value)) {
+                event.target.value = formatNaira(value);
+            }
+        });
+
+        considerationCalculatedInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                bondSearchInput.focus();
+            }
+        });
+        considerationCalculatedInput.addEventListener('input', calculateFromConsideration);
+        considerationCalculatedInput.addEventListener('blur', (event) => {
+            const value = parseNaira(event.target.value);
+             if (!isNaN(value)) {
+                event.target.value = formatNaira(value);
+            }
+        });
+        
+        couponRateInput.addEventListener('input', calculateBondPrice);
+        couponRateInput.addEventListener('blur', (event) => {
+            if (selectedBondIndex === -1 && event.target.value !== '') {
+                event.target.value = formatTwoDecimals(event.target.value);
+            }
+        });
+        
+        maturityDateInput.addEventListener('input', () => {
+             if (selectedBondIndex === -1) {
+                 calculateYearsToMaturityAndDisplay(selectedSettlementDate, maturityDateInput.value);
+                 calculateBondPrice();
+             }
+        });
+
+        // Run initialization on load
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Set default settlement date
+            handleDateSelection(selectedSettlementDate, true); 
+
+            // 2. Load with no default bond selected
+            selectBond(-1);
+            
+            // 3. Set placeholders for calculated values on first load
+            setPendingState();
+            yearsToMaturityInput.value = 'Select a Bond';
+        });
+    </script>
+</body>
+</html>
